@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SUUMO JJ 一括申告 上位版
 // @namespace    jp.re.autofill.suumo.dev
-// @version      8.2
+// @version      8.2.1
 // @description  いえらぶCLOUD連携・複数物件の一括指摘に対応する上位版。一般配布版とは独立して更新。
 // @match        https://suumo.jp/*
 // @match        https://cloud.ielove.jp/rent
@@ -356,7 +356,7 @@
   }
 
   const EXCLUDED_COMPANIES_KEY = "suumo_permanent_excluded_companies";
-  const SCRIPT_VERSION = "8.2";
+  const SCRIPT_VERSION = "8.2.1";
   const SCRIPT_URL = "https://raw.githubusercontent.com/Alpha0727/suumo-jj-tool/dev/SUUMO-DEV.user.js";
   const VERSION_URL = "https://api.github.com/repos/Alpha0727/suumo-jj-tool/contents/latest-dev.json?ref=dev";
   const VERSION_RAW_URL = "https://raw.githubusercontent.com/Alpha0727/suumo-jj-tool/dev/latest-dev.json";
@@ -1609,9 +1609,21 @@
     }
   }
 
+  function skipFinalUrlError(){
+    // Only a new response document can settle the navigation. Never skip a pending click.
+    if(nextListingStarted || confirmSendStarted || !isBatchActive() ||
+       !currentUncertainSend() || !isCurrentTabSent() || location.hostname!=="suumo.jp")return false;
+    const body=document.body;
+    if(!body || body.querySelector("#js-bknToiawaseFr,#js-selectGosinkoku"))return false;
+    const message=String(body.innerText||body.textContent||"").normalize("NFKC").replace(/\s+/g,"");
+    if(!/ご不便をおかけいたしますが[、,]?URLをご確認いただくか[、,]?SUUMOトップから通常通り検索をお楽しみください/.test(message))return false;
+    return advancePastSkippedListing("最終送信後のSUUMO URLエラー（送信結果不明）",true);
+  }
+
   async function handleCompletePage() {
     if (!isBatchActive()) return;
     if(!isCurrentTabSent())return rejectStaleTabPage();
+    if(skipFinalUrlError())return;
     // A completion URL with an explicit HTTP error is not a confirmed POST result.
     const responseStatus=Number(performance.getEntriesByType?.("navigation")?.[0]?.responseStatus);
     if(Number.isFinite(responseStatus)&&responseStatus>=400){
@@ -1707,6 +1719,9 @@
     tabSet(BATCH_SKIP_LOG_KEY,log);
     saveIeloveExecutionStatus(uncertain?"uncertain":"skipped");
     if(uncertain){
+      recordIssue({phase:"最終送信",index:index+1,kind:"送信結果不明",
+        action:"要確認・自動再送信せず次へ",detail:reason,attempts:1,url:urls[index]});
+      try{sessionStorage.removeItem(TAB_UNCERTAIN_SEND_KEY);}catch(_){}
       clearSendClaimForCurrent();
       tabDelete(FINAL_SEND_GUARD_KEY);
     }
@@ -1903,6 +1918,7 @@
     watchdogBusy = true;
     try {
       const stage = getBatchStage();
+      if(skipFinalUrlError())return;
       if((currentIeloveExecutionItem()?.status==="sending"||currentUncertainSend()) && !isCompletePage()){
         if(!isConfirmPage())advanceUncertainSubmission("送信後に完了ページ以外の画面へ遷移しました");
         else startBackgroundWatchdog();
@@ -3780,6 +3796,7 @@
       if(!bindListingToTab())return rejectStaleTabPage();
     }else if(!isCurrentTabItem())return rejectStaleTabPage();
     startBackgroundWatchdog();
+    if(skipFinalUrlError())return;
     if((currentIeloveExecutionItem()?.status==="sending"||currentUncertainSend())&&!isCompletePage()){
       if(!isConfirmPage())advanceUncertainSubmission("送信後に完了ページ以外の画面へ遷移しました");
       else startBackgroundWatchdog();
