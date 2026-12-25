@@ -1,5 +1,5 @@
 {
-  "version": "8.3",
+  "version": "8.4",
   "install_url": "https://raw.githubusercontent.com/Alpha0727/suumo-jj-tool/dev/SUUMO-DEV.user.js",
-  "notes": "上位版Ver.8.3：最終送信後にSUUMOのURL確認案内が表示された場合、送信結果不明として記録し、再送せず次の物件へ進みます。"
+  "notes": "上位版Ver.8.4：検索結果0件、住戸条件一致0件・掲載会社0件、掲載終了を結果画面とコピー対象から除外。送信結果不明や処理エラーは引き続き表示します。"
 }
